@@ -1,0 +1,49 @@
+name: Render Gunung Emas
+on: workflow_dispatch
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        bagian: ['0-150', '151-301', '302-452', '453-603', '604-754', '755-905', '906-1056', '1057-1207', '1208-1358', '1359-1506']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q gunung-emas-efrat-render.zip
+      - run: node render.mjs --rentang ${{ matrix.bagian }} --tetap
+        working-directory: gunung-emas-efrat-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frame-${{ matrix.bagian }}
+          path: gunung-emas-efrat-render/frame/*.jpg
+          retention-days: 2
+
+  rakit:
+    needs: render
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q gunung-emas-efrat-render.zip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frame-*
+          merge-multiple: true
+          path: gunung-emas-efrat-render/frame
+      - name: Pastikan frame lengkap
+        run: test "$(ls gunung-emas-efrat-render/frame/*.jpg | wc -l)" -eq 1507
+      - run: node render.mjs --tetap
+        working-directory: gunung-emas-efrat-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: gunung-emas-efrat-render/output/gunung-emas-efrat.mp4

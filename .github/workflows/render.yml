@@ -1,0 +1,49 @@
+name: Render video
+on: workflow_dispatch
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        bagian: ['0-136', '137-273', '274-410', '411-547', '548-684', '685-821', '822-958', '959-1095', '1096-1232', '1233-1362']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q parkir-sebentar-render.zip
+      - run: node render.mjs --rentang ${{ matrix.bagian }} --tetap
+        working-directory: parkir-sebentar-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frame-${{ matrix.bagian }}
+          path: parkir-sebentar-render/frame/*.jpg
+          retention-days: 2
+
+  rakit:
+    needs: render
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q parkir-sebentar-render.zip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frame-*
+          merge-multiple: true
+          path: parkir-sebentar-render/frame
+      - name: Pastikan frame lengkap
+        run: test "$(ls parkir-sebentar-render/frame/*.jpg | wc -l)" -eq 1363
+      - run: node render.mjs --tetap
+        working-directory: parkir-sebentar-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: parkir-sebentar-render/output/parkir-sebentar.mp4

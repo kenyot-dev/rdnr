@@ -1,0 +1,49 @@
+name: Render Sedekah Fikri
+on: workflow_dispatch
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        bagian: ['0-179', '180-359', '360-539', '540-719', '720-899', '900-1079', '1080-1259', '1260-1439', '1440-1619', '1620-1799', '1800-1979', '1980-2159']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q sedekah-fikri-render.zip
+      - run: node render.mjs --rentang ${{ matrix.bagian }} --tetap
+        working-directory: sedekah-fikri-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frame-${{ matrix.bagian }}
+          path: sedekah-fikri-render/frame/*.jpg
+          retention-days: 2
+
+  rakit:
+    needs: render
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q sedekah-fikri-render.zip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frame-*
+          merge-multiple: true
+          path: sedekah-fikri-render/frame
+      - name: Pastikan frame lengkap
+        run: test "$(ls sedekah-fikri-render/frame/*.jpg | wc -l)" -eq 2160
+      - run: node render.mjs --tetap
+        working-directory: sedekah-fikri-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: sedekah-fikri-render/output/sedekah-fikri.mp4

@@ -1,0 +1,49 @@
+name: Render Khalid Part 1
+on: workflow_dispatch
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        bagian: ['0-159', '160-319', '320-479', '480-639', '640-799', '800-959', '960-1119', '1120-1279', '1280-1439', '1440-1592']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q khalid-render.zip
+      - run: node render.mjs --rentang ${{ matrix.bagian }} --tetap
+        working-directory: khalid-bin-walid-part-1-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frame-khalid-${{ matrix.bagian }}
+          path: khalid-bin-walid-part-1-render/frame/*.jpg
+          retention-days: 2
+
+  rakit:
+    needs: render
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q khalid-render.zip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frame-khalid-*
+          merge-multiple: true
+          path: khalid-bin-walid-part-1-render/frame
+      - name: Pastikan frame lengkap
+        run: test "$(ls khalid-bin-walid-part-1-render/frame/*.jpg | wc -l)" -eq 1593
+      - run: node render.mjs --tetap
+        working-directory: khalid-bin-walid-part-1-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-khalid-part-1
+          path: khalid-bin-walid-part-1-render/output/khalid-bin-walid-part-1.mp4

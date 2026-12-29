@@ -1,0 +1,49 @@
+name: Render Kucing
+on: workflow_dispatch
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        bagian: ['0-197', '198-395', '396-593', '594-791', '792-989', '990-1187', '1188-1385', '1386-1583', '1584-1781', '1782-1979', '1980-2177', '2178-2374']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q kucing-dan-anjing-render.zip
+      - run: node render.mjs --rentang ${{ matrix.bagian }} --tetap
+        working-directory: kucing-dan-anjing-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frame-${{ matrix.bagian }}
+          path: kucing-dan-anjing-render/frame/*.jpg
+          retention-days: 2
+
+  rakit:
+    needs: render
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q kucing-dan-anjing-render.zip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frame-*
+          merge-multiple: true
+          path: kucing-dan-anjing-render/frame
+      - name: Pastikan frame lengkap
+        run: test "$(ls kucing-dan-anjing-render/frame/*.jpg | wc -l)" -eq 2375
+      - run: node render.mjs --tetap
+        working-directory: kucing-dan-anjing-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: kucing-dan-anjing-render/output/kucing-dan-anjing.mp4

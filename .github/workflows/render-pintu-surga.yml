@@ -1,0 +1,49 @@
+name: Render Pintu Surga
+on: workflow_dispatch
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        bagian: ['0-152', '153-305', '306-458', '459-611', '612-764', '765-917', '918-1070', '1071-1223', '1224-1376', '1377-1529']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q pintu-surga-render.zip
+      - run: node render.mjs --rentang ${{ matrix.bagian }} --tetap
+        working-directory: pintu-surga-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frame-${{ matrix.bagian }}
+          path: pintu-surga-render/frame/*.jpg
+          retention-days: 2
+
+  rakit:
+    needs: render
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q pintu-surga-render.zip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frame-*
+          merge-multiple: true
+          path: pintu-surga-render/frame
+      - name: Pastikan frame lengkap
+        run: test "$(ls pintu-surga-render/frame/*.jpg | wc -l)" -eq 1530
+      - run: node render.mjs --tetap
+        working-directory: pintu-surga-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: pintu-surga-render/output/pintu-surga.mp4

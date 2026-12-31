@@ -1,0 +1,49 @@
+name: Render Namrud
+on: workflow_dispatch
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        bagian: ['0-177', '178-355', '356-533', '534-711', '712-889', '890-1067', '1068-1245', '1246-1423', '1424-1601', '1602-1779']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q namrud-dan-nyamuk-render.zip
+      - run: node render.mjs --rentang ${{ matrix.bagian }} --tetap
+        working-directory: namrud-dan-nyamuk-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frame-${{ matrix.bagian }}
+          path: namrud-dan-nyamuk-render/frame/*.jpg
+          retention-days: 2
+
+  rakit:
+    needs: render
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q namrud-dan-nyamuk-render.zip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frame-*
+          merge-multiple: true
+          path: namrud-dan-nyamuk-render/frame
+      - name: Pastikan frame lengkap
+        run: test "$(ls namrud-dan-nyamuk-render/frame/*.jpg | wc -l)" -eq 1780
+      - run: node render.mjs --tetap
+        working-directory: namrud-dan-nyamuk-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: namrud-dan-nyamuk-render/output/namrud-dan-nyamuk.mp4

@@ -1,0 +1,49 @@
+name: Render Qarun Mesir V2
+on: workflow_dispatch
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        bagian: ['0-154', '155-309', '310-464', '465-619', '620-774', '775-929', '930-1084', '1085-1239', '1240-1394', '1395-1549', '1550-1704', '1705-1856']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q qarun-mesir-v2-render.zip
+      - run: node render.mjs --rentang ${{ matrix.bagian }} --tetap
+        working-directory: qarun-mesir-v2-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frame-${{ matrix.bagian }}
+          path: qarun-mesir-v2-render/frame/*.jpg
+          retention-days: 2
+
+  rakit:
+    needs: render
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q qarun-mesir-v2-render.zip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frame-*
+          merge-multiple: true
+          path: qarun-mesir-v2-render/frame
+      - name: Pastikan frame lengkap
+        run: test "$(ls qarun-mesir-v2-render/frame/*.jpg | wc -l)" -eq 1857
+      - run: node render.mjs --tetap
+        working-directory: qarun-mesir-v2-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: qarun-mesir-v2-render/output/qarun-mesir-v2.mp4

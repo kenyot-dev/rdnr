@@ -1,0 +1,49 @@
+name: Render Siti Hajar
+on: workflow_dispatch
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        bagian: ['0-187', '188-375', '376-563', '564-751', '752-938', '939-1125', '1126-1312', '1313-1498', '1499-1684', '1685-1870']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q siti-hajar-dan-air-zamzam-render.zip
+      - run: node render.mjs --rentang ${{ matrix.bagian }}
+        working-directory: siti-hajar-dan-air-zamzam-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frame-${{ matrix.bagian }}
+          path: siti-hajar-dan-air-zamzam-render/frame/*.jpg
+          retention-days: 2
+
+  rakit:
+    needs: render
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: unzip -q siti-hajar-dan-air-zamzam-render.zip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frame-*
+          merge-multiple: true
+          path: siti-hajar-dan-air-zamzam-render/frame
+      - name: Pastikan frame lengkap
+        run: test "$(ls siti-hajar-dan-air-zamzam-render/frame/*.jpg | wc -l)" -eq 1871
+      - run: node render.mjs
+        working-directory: siti-hajar-dan-air-zamzam-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: siti-hajar-dan-air-zamzam-render/output/siti-hajar-dan-air-zamzam.mp4
